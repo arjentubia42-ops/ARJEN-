@@ -9,13 +9,14 @@ import {
     signInWithPopup,
     updateProfile,
     setPersistence,
-    browserLocalPersistence
+    browserLocalPersistence,
+    onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 
-// ==================================
-// FIREBASE CONFIGURATION
-// ==================================
+// ==========================================
+// 1. FIREBASE CONFIGURATION
+// ==========================================
 
 const firebaseConfig = {
     apiKey: "AIzaSyAlbOnSSKe1lWtYHgWcOzL6zNZ_gNav_3g",
@@ -27,9 +28,9 @@ const firebaseConfig = {
 };
 
 
-// ==================================
-// INITIALIZE FIREBASE
-// ==================================
+// ==========================================
+// 2. INITIALIZE FIREBASE
+// ==========================================
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -41,17 +42,17 @@ googleProvider.setCustomParameters({
 });
 
 
-// ==================================
-// REDIRECT DESTINATION
-// CHANGE THIS TO YOUR WEBSITE URL
-// ==================================
+// ==========================================
+// 3. REDIRECT DESTINATION
+// ==========================================
 
-const REDIRECT_URL = "https://your-website.com/";
+const REDIRECT_URL =
+    "https://sites.google.com/view/arjentubia/home";
 
 
-// ==================================
-// HTML ELEMENTS
-// ==================================
+// ==========================================
+// 4. GET HTML ELEMENTS
+// ==========================================
 
 const authForm = document.getElementById("authForm");
 
@@ -67,25 +68,56 @@ const confirmField = document.getElementById("confirmField");
 const nameInput = document.getElementById("name");
 const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
-const confirmPasswordInput = document.getElementById("confirmPassword");
+const confirmPasswordInput =
+    document.getElementById("confirmPassword");
 
 const submitBtn = document.getElementById("submitBtn");
 const googleBtn = document.getElementById("googleBtn");
 const message = document.getElementById("message");
 
 let isSignup = true;
+let isAuthenticating = false;
 
 
-// ==================================
-// AUTHENTICATION PERSISTENCE
-// ==================================
+// ==========================================
+// 5. FIREBASE PERSISTENCE
+// ==========================================
 
 await setPersistence(auth, browserLocalPersistence);
 
 
-// ==================================
-// SWITCH SIGN UP / SIGN IN
-// ==================================
+// ==========================================
+// 6. REDIRECT FUNCTION
+// ==========================================
+
+function redirectUser() {
+
+    message.style.color = "#55845c";
+    message.textContent = "Authentication successful! Redirecting...";
+
+    window.location.replace(REDIRECT_URL);
+
+}
+
+
+// ==========================================
+// 7. CHECK EXISTING USER
+// ==========================================
+
+onAuthStateChanged(auth, (user) => {
+
+    if (user && !isAuthenticating) {
+
+        window.location.replace(REDIRECT_URL);
+
+    }
+
+});
+
+
+// ==========================================
+// 8. SWITCH SIGN UP AND SIGN IN
+// ==========================================
 
 function setMode(signup) {
 
@@ -116,19 +148,22 @@ function setMode(signup) {
 
     passwordInput.value = "";
     confirmPasswordInput.value = "";
+
 }
 
 signupTab.addEventListener("click", () => setMode(true));
+
 loginTab.addEventListener("click", () => setMode(false));
 
 
-// ==================================
-// ERROR MESSAGES
-// ==================================
+// ==========================================
+// 9. ERROR HANDLING
+// ==========================================
 
 function showError(error) {
 
     const errors = {
+
         "auth/email-already-in-use":
             "This email already has an account. Please sign in.",
 
@@ -145,94 +180,116 @@ function showError(error) {
             "Incorrect password. Please try again.",
 
         "auth/invalid-credential":
-            "Invalid email or password.",
+            "Incorrect email or password.",
 
         "auth/popup-closed-by-user":
             "Google sign-in was cancelled.",
 
         "auth/popup-blocked":
-            "Your browser blocked the Google popup. Please allow popups.",
-
-        "auth/network-request-failed":
-            "Network error. Please check your internet connection.",
+            "Your browser blocked the Google popup. Allow popups and try again.",
 
         "auth/unauthorized-domain":
-            "This website domain is not authorized in Firebase."
+            "This domain is not authorized in Firebase.",
+
+        "auth/account-exists-with-different-credential":
+            "An account already exists with this email using another sign-in method.",
+
+        "auth/network-request-failed":
+            "Network error. Check your internet connection."
+
     };
 
     message.style.color = "#b34b45";
 
     message.textContent =
         errors[error.code] ||
-        error.message ||
-        "Something went wrong. Please try again.";
+        "Something went wrong: " + error.message;
+
 }
 
 
-// ==================================
-// LOADING STATE
-// ==================================
+// ==========================================
+// 10. LOADING STATE
+// ==========================================
 
-function setLoading(loading, originalText) {
+function setLoading(loading) {
 
     submitBtn.disabled = loading;
     googleBtn.disabled = loading;
 
     submitBtn.textContent = loading
         ? "PLEASE WAIT..."
-        : originalText;
+        : (isSignup ? "CREATE ACCOUNT" : "SIGN IN");
+
+    googleBtn.innerHTML = loading
+        ? "CONNECTING..."
+        : '<span class="google-icon">G</span> Continue with Google';
+
 }
 
 
-// ==================================
-// EMAIL SIGN UP / LOGIN
-// ==================================
+// ==========================================
+// 11. EMAIL SIGN UP / SIGN IN
+// ==========================================
 
 authForm.addEventListener("submit", async (event) => {
 
     event.preventDefault();
 
+    if (isAuthenticating) return;
+
     const email = emailInput.value.trim();
     const password = passwordInput.value;
 
-    const originalText = isSignup
-        ? "CREATE ACCOUNT"
-        : "SIGN IN";
-
     message.textContent = "";
+
+    if (!email || !password) {
+
+        message.textContent = "Please complete all required fields.";
+        message.style.color = "#b34b45";
+        return;
+
+    }
 
     if (isSignup) {
 
         const name = nameInput.value.trim();
-        const confirmPassword = confirmPasswordInput.value;
 
         if (!name) {
+
             message.textContent = "Please enter your full name.";
             message.style.color = "#b34b45";
             return;
+
         }
 
-        if (password !== confirmPassword) {
-            message.textContent = "Passwords do not match.";
+        if (password !== confirmPasswordInput.value) {
+
+            message.textContent = "Your passwords do not match.";
             message.style.color = "#b34b45";
             return;
+
         }
 
     }
 
-    try {
+    isAuthenticating = true;
+    setLoading(true);
 
-        setLoading(true, originalText);
+    try {
 
         if (isSignup) {
 
-            // CREATE NEW ACCOUNT
+            // CREATE NEW FIREBASE ACCOUNT
 
-            const result = await createUserWithEmailAndPassword(
-                auth,
-                email,
-                password
-            );
+            const result =
+                await createUserWithEmailAndPassword(
+                    auth,
+                    email,
+                    password
+                );
+
+            // SAVE USER NAME
 
             await updateProfile(result.user, {
                 displayName: nameInput.value.trim()
@@ -240,7 +297,7 @@ authForm.addEventListener("submit", async (event) => {
 
         } else {
 
-            // LOGIN EXISTING ACCOUNT
+            // LOGIN EXISTING FIREBASE ACCOUNT
 
             await signInWithEmailAndPassword(
                 auth,
@@ -250,68 +307,71 @@ authForm.addEventListener("submit", async (event) => {
 
         }
 
-        message.style.color = "#55845c";
-        message.textContent = "Success! Redirecting...";
+        // REDIRECT AFTER SUCCESS
 
-        window.location.replace(REDIRECT_URL);
+        redirectUser();
 
     } catch (error) {
 
         showError(error);
 
-        setLoading(false, originalText);
+        isAuthenticating = false;
+        setLoading(false);
 
     }
 
 });
 
 
-// ==================================
-// GOOGLE SIGN UP / LOGIN
-// ==================================
+// ==========================================
+// 12. GOOGLE SIGN UP / SIGN IN
+// ==========================================
 
 googleBtn.addEventListener("click", async () => {
 
+    if (isAuthenticating) return;
+
+    isAuthenticating = true;
+    setLoading(true);
+
     message.textContent = "";
 
-    googleBtn.disabled = true;
-    submitBtn.disabled = true;
-
-    googleBtn.textContent = "Connecting to Google...";
-
     try {
+
+        // GOOGLE AUTHENTICATION
 
         const result = await signInWithPopup(
             auth,
             googleProvider
         );
 
-        message.style.color = "#55845c";
-        message.textContent = "Google authentication successful! Redirecting...";
+        console.log(
+            "Google authentication successful:",
+            result.user.email
+        );
 
-        window.location.replace(REDIRECT_URL);
+        // REDIRECT AFTER SUCCESS
+
+        redirectUser();
 
     } catch (error) {
 
+        console.error("Google authentication error:", error);
+
         showError(error);
 
-        googleBtn.disabled = false;
-        submitBtn.disabled = false;
-
-        googleBtn.innerHTML =
-            '<span class="google-icon">G</span> Continue with Google';
+        isAuthenticating = false;
+        setLoading(false);
 
     }
 
 });
 
 
-// ==================================
-// CHECK EXISTING AUTHENTICATION
-// ==================================
+// ==========================================
+// 13. INITIAL FORM MODE
+// ==========================================
 
-if (auth.currentUser) {
+setMode(true);
 
-    window.location.replace(REDIRECT_URL);
-
-}
+console.log("Firebase authentication initialized successfully.");
