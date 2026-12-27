@@ -9,15 +9,10 @@ import {
     signInWithPopup,
     updateProfile,
     setPersistence,
-    browserLocalPersistence,
-    onAuthStateChanged
+    browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-
-// ==========================================
-// 1. FIREBASE CONFIGURATION
-// ==========================================
-
+// FIREBASE CONFIGURATION
 const firebaseConfig = {
     apiKey: "AIzaSyAlbOnSSKe1lWtYHgWcOzL6zNZ_gNav_3g",
     authDomain: "tubia-a8caa.firebaseapp.com",
@@ -27,33 +22,22 @@ const firebaseConfig = {
     appId: "1:295174431103:web:d3fe90c4eed1135d177a4a"
 };
 
-
-// ==========================================
-// 2. INITIALIZE FIREBASE
-// ==========================================
-
+// INITIALIZE FIREBASE
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
+// GOOGLE PROVIDER
 const googleProvider = new GoogleAuthProvider();
 
 googleProvider.setCustomParameters({
     prompt: "select_account"
 });
 
-
-// ==========================================
-// 3. REDIRECT DESTINATION
-// ==========================================
-
+// REDIRECT DESTINATION
 const REDIRECT_URL =
     "https://sites.google.com/view/arjentubia/home";
 
-
-// ==========================================
-// 4. GET HTML ELEMENTS
-// ==========================================
-
+// HTML ELEMENTS
 const authForm = document.getElementById("authForm");
 
 const signupTab = document.getElementById("signupTab");
@@ -78,48 +62,28 @@ const message = document.getElementById("message");
 let isSignup = true;
 let isAuthenticating = false;
 
-
-// ==========================================
-// 5. FIREBASE PERSISTENCE
-// ==========================================
-
+// FIREBASE PERSISTENCE
 await setPersistence(auth, browserLocalPersistence);
 
-
-// ==========================================
-// 6. REDIRECT FUNCTION
-// ==========================================
-
+// REDIRECT ONLY AFTER SUCCESSFUL AUTHENTICATION
 function redirectUser() {
 
     message.style.color = "#55845c";
-    message.textContent = "Authentication successful! Redirecting...";
+    message.textContent =
+        "Welcome to ARJEN! Redirecting...";
 
-    window.location.replace(REDIRECT_URL);
+    submitBtn.disabled = true;
+    googleBtn.disabled = true;
 
+    setTimeout(() => {
+        window.location.replace(REDIRECT_URL);
+    }, 1000);
 }
 
-
-// ==========================================
-// 7. CHECK EXISTING USER
-// ==========================================
-
-onAuthStateChanged(auth, (user) => {
-
-    if (user && !isAuthenticating) {
-
-        window.location.replace(REDIRECT_URL);
-
-    }
-
-});
-
-
-// ==========================================
-// 8. SWITCH SIGN UP AND SIGN IN
-// ==========================================
-
+// SWITCH FORM MODE
 function setMode(signup) {
+
+    if (isAuthenticating) return;
 
     isSignup = signup;
 
@@ -131,6 +95,10 @@ function setMode(signup) {
 
     nameInput.required = signup;
     confirmPasswordInput.required = signup;
+
+    passwordInput.autocomplete = signup
+        ? "new-password"
+        : "current-password";
 
     formTitle.textContent = signup
         ? "Create Account"
@@ -148,22 +116,16 @@ function setMode(signup) {
 
     passwordInput.value = "";
     confirmPasswordInput.value = "";
-
 }
 
+// TAB EVENTS
 signupTab.addEventListener("click", () => setMode(true));
-
 loginTab.addEventListener("click", () => setMode(false));
 
-
-// ==========================================
-// 9. ERROR HANDLING
-// ==========================================
-
+// ERROR HANDLING
 function showError(error) {
 
     const errors = {
-
         "auth/email-already-in-use":
             "This email already has an account. Please sign in.",
 
@@ -195,27 +157,32 @@ function showError(error) {
             "An account already exists with this email using another sign-in method.",
 
         "auth/network-request-failed":
-            "Network error. Check your internet connection."
+            "Network error. Check your internet connection.",
 
+        "auth/operation-not-allowed":
+            "This sign-in method is not enabled in Firebase.",
+
+        "auth/too-many-requests":
+            "Too many attempts. Please try again later."
     };
 
     message.style.color = "#b34b45";
 
     message.textContent =
         errors[error.code] ||
-        "Something went wrong: " + error.message;
+        "Something went wrong. Please try again.";
 
+    console.error("Firebase error:", error);
 }
 
-
-// ==========================================
-// 10. LOADING STATE
-// ==========================================
-
+// LOADING STATE
 function setLoading(loading) {
 
     submitBtn.disabled = loading;
     googleBtn.disabled = loading;
+
+    signupTab.disabled = loading;
+    loginTab.disabled = loading;
 
     submitBtn.textContent = loading
         ? "PLEASE WAIT..."
@@ -224,14 +191,9 @@ function setLoading(loading) {
     googleBtn.innerHTML = loading
         ? "CONNECTING..."
         : '<span class="google-icon">G</span> Continue with Google';
-
 }
 
-
-// ==========================================
-// 11. EMAIL SIGN UP / SIGN IN
-// ==========================================
-
+// EMAIL SIGNUP AND LOGIN
 authForm.addEventListener("submit", async (event) => {
 
     event.preventDefault();
@@ -244,11 +206,10 @@ authForm.addEventListener("submit", async (event) => {
     message.textContent = "";
 
     if (!email || !password) {
-
-        message.textContent = "Please complete all required fields.";
         message.style.color = "#b34b45";
+        message.textContent =
+            "Please complete all required fields.";
         return;
-
     }
 
     if (isSignup) {
@@ -256,21 +217,18 @@ authForm.addEventListener("submit", async (event) => {
         const name = nameInput.value.trim();
 
         if (!name) {
-
-            message.textContent = "Please enter your full name.";
             message.style.color = "#b34b45";
+            message.textContent =
+                "Please enter your full name.";
             return;
-
         }
 
         if (password !== confirmPasswordInput.value) {
-
-            message.textContent = "Your passwords do not match.";
             message.style.color = "#b34b45";
+            message.textContent =
+                "Your passwords do not match.";
             return;
-
         }
-
     }
 
     isAuthenticating = true;
@@ -280,8 +238,6 @@ authForm.addEventListener("submit", async (event) => {
 
         if (isSignup) {
 
-            // CREATE NEW FIREBASE ACCOUNT
-
             const result =
                 await createUserWithEmailAndPassword(
                     auth,
@@ -289,15 +245,13 @@ authForm.addEventListener("submit", async (event) => {
                     password
                 );
 
-            // SAVE USER NAME
-
             await updateProfile(result.user, {
                 displayName: nameInput.value.trim()
             });
 
-        } else {
+            console.log("ARJEN account created.");
 
-            // LOGIN EXISTING FIREBASE ACCOUNT
+        } else {
 
             await signInWithEmailAndPassword(
                 auth,
@@ -305,10 +259,10 @@ authForm.addEventListener("submit", async (event) => {
                 password
             );
 
+            console.log("ARJEN login successful.");
         }
 
-        // REDIRECT AFTER SUCCESS
-
+        // ONLY SUCCESSFUL AUTHENTICATION REACHES THIS LINE
         redirectUser();
 
     } catch (error) {
@@ -317,16 +271,10 @@ authForm.addEventListener("submit", async (event) => {
 
         isAuthenticating = false;
         setLoading(false);
-
     }
-
 });
 
-
-// ==========================================
-// 12. GOOGLE SIGN UP / SIGN IN
-// ==========================================
-
+// GOOGLE AUTHENTICATION
 googleBtn.addEventListener("click", async () => {
 
     if (isAuthenticating) return;
@@ -338,40 +286,29 @@ googleBtn.addEventListener("click", async () => {
 
     try {
 
-        // GOOGLE AUTHENTICATION
-
         const result = await signInWithPopup(
             auth,
             googleProvider
         );
 
         console.log(
-            "Google authentication successful:",
+            "Google login successful:",
             result.user.email
         );
 
-        // REDIRECT AFTER SUCCESS
-
+        // REDIRECT AFTER GOOGLE AUTHENTICATION SUCCESS
         redirectUser();
 
     } catch (error) {
-
-        console.error("Google authentication error:", error);
 
         showError(error);
 
         isAuthenticating = false;
         setLoading(false);
-
     }
-
 });
 
-
-// ==========================================
-// 13. INITIAL FORM MODE
-// ==========================================
-
+// INITIAL FORM
 setMode(true);
 
-console.log("Firebase authentication initialized successfully.");
+console.log("ARJEN authentication ready.");
